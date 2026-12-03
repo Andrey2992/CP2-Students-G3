@@ -1,0 +1,243 @@
+@{
+    ViewData["Title"] = "Room 15";
+    Layout = "_Layout";
+}
+
+@section Styles {
+    <style>
+        body {
+            background-image: url("/imgs/room15.1.jpg");
+            background-size: cover;
+            background-position: center center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+        }
+
+        .room15-shell {
+            width: min(720px, 94vw);
+            margin: 2rem auto;
+            padding: 1.5rem;
+            border-radius: 16px;
+            background: rgba(5, 8, 16, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+            color: #eef3ff;
+            backdrop-filter: blur(5px);
+        }
+
+        .room15-title {
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            font-size: 1.05rem;
+            color: #cfd8ff;
+        }
+
+        .room15-hint {
+            font-size: 0.82rem;
+            letter-spacing: 0.06em;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 1rem;
+            line-height: 1.55;
+        }
+
+        .puzzle-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.45rem;
+            width: min(420px, 100%);
+            margin: 0 auto 1.1rem;
+            aspect-ratio: 1 / 1;
+            padding: 0.55rem;
+            border-radius: 14px;
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            user-select: none;
+        }
+
+        .puzzle-tile {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            background: linear-gradient(180deg, rgba(46, 39, 69, 0.95), rgba(20, 18, 32, 0.95));
+            color: #f4f7ff;
+            font-size: clamp(1.3rem, 3.6vw, 1.85rem);
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
+        }
+
+        .puzzle-tile:hover:not(.is-empty) {
+            transform: translateY(-2px);
+            border-color: rgba(153, 176, 255, 0.95);
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+        }
+
+        .puzzle-tile.is-empty {
+            opacity: 0;
+            pointer-events: none;
+            border: 0;
+            background: transparent;
+            cursor: default;
+        }
+
+        .tile-id {
+            z-index: 1;
+        }
+
+        .tile-sig {
+            position: absolute;
+            right: 0.35rem;
+            bottom: 0.15rem;
+            font-size: 0.72rem;
+            letter-spacing: 0;
+            color: rgba(207, 216, 255, 0.16);
+            font-family: "Consolas", "Courier New", monospace;
+            pointer-events: none;
+        }
+
+        .puzzle-tile:hover .tile-sig {
+            color: rgba(207, 216, 255, 0.55);
+        }
+
+        .puzzle-status {
+            min-height: 1.4rem;
+            text-align: center;
+            margin-bottom: 0.9rem;
+            letter-spacing: 0.08em;
+            color: #9fd1ff;
+            font-size: 0.85rem;
+        }
+
+        .puzzle-failed {
+            text-align: center;
+            color: #ff8d8d;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.8rem;
+        }
+
+        .room15-btn {
+            margin-top: 0.4rem;
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 10px;
+            background: linear-gradient(135deg, #1f1b2e, #2e2745);
+            color: #fff;
+            padding: 0.8rem 1rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+    </style>
+}
+
+<section class="room15-shell">
+    <h1 class="room15-title text-center mb-3">@ViewData["Title"]</h1>
+    <p class="room15-hint text-center">
+        Tip <span>&#x1F4A1;</span>: numbers want to go home.
+        Only the first shelf is honest. Undo the shift the secret API already confessed.
+        The board will not open the door.
+    </p>
+
+    @* decoy: row 2 looks like a word once restored, but Evaluate ignores it *@
+    <div id="puzzleBoard" class="puzzle-board" aria-label="Fifteen puzzle"></div>
+    <p id="puzzleStatus" class="puzzle-status">Bring every tile home. Then look again.</p>
+
+    @if (ViewBag.PuzzleFailed is true)
+    {
+        <p class="puzzle-failed">Still locked. Home order, first row, old shift, then Evaluate.</p>
+    }
+
+    <form asp-action="Room15" method="post">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="room15-btn">Beat Me</button>
+    </form>
+</section>
+
+@section Scripts {
+    <script>
+        (() => {
+            const SIZE = 4;
+            const TOTAL = SIZE * SIZE;
+            const TILES = [
+                { id: 15, sig: "Z", enc: "01011010" },
+                { id: 3,  sig: "L", enc: "01001100" },
+                { id: 8,  sig: "R", enc: "01010010" },
+                { id: 1,  sig: "H", enc: "01001000" },
+                { id: 12, sig: "S", enc: "01010011" },
+                { id: 6,  sig: "R", enc: "01010010" },
+                { id: 10, sig: "Q", enc: "01010001" },
+                { id: 4,  sig: "W", enc: "01010111" },
+                { id: 14, sig: "R", enc: "01010010" },
+                { id: 7,  sig: "H", enc: "01001000" },
+                { id: 11, sig: "Q", enc: "01010001" },
+                { id: 2,  sig: "[", enc: "01011011" },
+                { id: 13, sig: "R", enc: "01010010" },
+                { id: 9,  sig: "U", enc: "01010101" },
+                { id: 5,  sig: "G", enc: "01000111" },
+                { id: 16, sig: "",  enc: "" }
+            ];
+
+            const boardEl = document.getElementById("puzzleBoard");
+            const statusEl = document.getElementById("puzzleStatus");
+            if (!boardEl || !statusEl) return;
+
+            let slots = TILES.map((_, i) => i);
+
+            const indexToRow = (index) => Math.floor(index / SIZE);
+            const indexToCol = (index) => index % SIZE;
+            const emptyIndex = () => slots.findIndex((tileIndex) => TILES[tileIndex].id === TOTAL);
+
+            const neighborsOfEmpty = () => {
+                const empty = emptyIndex();
+                const row = indexToRow(empty);
+                const col = indexToCol(empty);
+                const next = [];
+                if (row > 0) next.push(empty - SIZE);
+                if (row < SIZE - 1) next.push(empty + SIZE);
+                if (col > 0) next.push(empty - 1);
+                if (col < SIZE - 1) next.push(empty + 1);
+                return next;
+            };
+
+            const isHome = () => slots.every((tileIndex, slot) => TILES[tileIndex].id === slot + 1);
+
+            const render = () => {
+                boardEl.innerHTML = "";
+                slots.forEach((tileIndex, slot) => {
+                    const tile = TILES[tileIndex];
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "puzzle-tile";
+                    button.dataset.id = String(tile.id);
+                    button.dataset.sig = tile.sig;
+                    button.dataset.enc = tile.enc;
+
+                    if (tile.id === TOTAL) {
+                        button.classList.add("is-empty");
+                        button.setAttribute("aria-label", "Empty space");
+                    } else {
+                        button.innerHTML = `<span class="tile-id">${tile.id}</span><span class="tile-sig">${tile.sig}</span>`;
+                    }
+
+                    button.addEventListener("click", () => {
+                        if (!neighborsOfEmpty().includes(slot)) return;
+                        const empty = emptyIndex();
+                        [slots[slot], slots[empty]] = [slots[empty], slots[slot]];
+                        render();
+                    });
+
+                    boardEl.appendChild(button);
+                });
+
+                statusEl.textContent = isHome()
+                    ? "Home. The first shelf still lies."
+                    : "Bring every tile home. Then look again.";
+            };
+
+            render();
+        })();
+    </script>
+}
