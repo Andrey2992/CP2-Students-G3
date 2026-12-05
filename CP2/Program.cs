@@ -10,6 +10,10 @@ builder.Configuration.AddJsonFile(
     Path.Combine(builder.Environment.ContentRootPath, "..", "CP2.Core", "appsettings.json"),
     optional: true,
     reloadOnChange: true);
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddUserSecrets<Program>(optional: true);
+}
 
 // Set the environment variable manually (not recommended for production)
 Environment.SetEnvironmentVariable("SECRET_KEY", "E4A1F9B7C32D8F64A9F1C0D3B7E2A6CC4F18B92ED0C4A7F1D3B89C6A5F2E1D44", EnvironmentVariableTarget.Process);
