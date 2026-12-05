@@ -68,24 +68,21 @@ public class RoomsBusiness(
     }
 
     public async Task<bool> SolutionRoom1Async(int x)
-    {        
-        // resuelven 
-        //var resultHash = Evaluate(1, x);
-        //var resultApi = await CallApiAsync("test", x);
-        //return (resultHash && resultApi);
-        return true;
+    {
+        var resultHash = Evaluate(1, x.ToString());
+        return resultHash;
     }
 
     public async Task<bool> SolutionRoom2Async(string code)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        var resultHash = Evaluate(2, code);
+        return resultHash;
     }
 
     public async Task<bool> SolutionRoom3Async(string code)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        var resultHash = Evaluate(3, code);
+        return resultHash;
     }
 
     public async Task<bool> SolutionRoom4Async(string code)
