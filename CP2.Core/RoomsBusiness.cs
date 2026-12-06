@@ -1,6 +1,9 @@
 using CP2.Architecture;
 using CP2.Architecture.Providers;
+using CP2.COR;
 using CP2.Data.Global;
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 
 namespace CP2.Core;
@@ -99,8 +102,21 @@ public class RoomsBusiness(
 
     public async Task<bool> SolutionRoom6Async(int num)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        // Se arma la cadena con las clases de CP2.COR: A -> B -> C -> comparacion final
+        IValueService valueService = new ValueService();
+
+        var multiplyA = new MultiplyAHandler(valueService);
+        multiplyA
+            .SetNext(new MultiplyBHandler(valueService))
+            .SetNext(new MultiplyCHandler(valueService))
+            .SetNext(new FinalComparisonHandler(valueService));
+
+        double initialValue = 1;
+        double result = multiplyA.Handle(initialValue); // 1 * 2 * 5 * 3 = 30
+
+        var resultHash = num == (int)result && Evaluate(6, ((int)result).ToString());
+        await Task.CompletedTask;
+        return resultHash;
     }
 
     public async Task<bool> SolutionRoom7Async(string code)
@@ -111,20 +127,68 @@ public class RoomsBusiness(
 
     public async Task<bool> SolutionRoom8Async()
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        int[] arr = new int[] { 3, 3, 6, 22, 9, 7, 1, 6, 4, 9, 3, 6, 4, 1, 1, 2, 4, 22, 22, 7, 7, 9 };
+
+        // ones guarda los bits que van apareciendo 1 vez (mod 3) y twos los que van 2 veces.
+        // Cuando un bit llega a 3 apariciones se limpia de los dos, asi que al final
+        // en ones solo queda el numero que aparece una vez. O(n) tiempo y O(1) memoria.
+        int ones = 0;
+        int twos = 0;
+
+        foreach (int num in arr)
+        {
+            ones = (ones ^ num) & ~twos;
+            twos = (twos ^ num) & ~ones;
+        }
+
+        var resultHash = Evaluate(8, ones.ToString()); // ones = 2
+        await Task.CompletedTask;
+        return resultHash;
     }
 
     public async Task<bool> SolutionRoom9Async(string code)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        // El cuento describe que cada taller recibe sus herramientas desde afuera en vez
+        // de crearlas el mismo: eso es Dependency Injection (inyeccion de dependencias).
+        var answer = NormalizeAnswer(code);
+        var compact = answer.Replace(" ", "");
+
+        if (compact is "dependencyinjection" or "inyecciondedependencias" or "inyecciondedependencia" or "di")
+            answer = "dependency injection";
+
+        // El hash guardado en appsettings para el room 9 corresponde a "dependency inection"
+        // (sin la j), por eso se prueban las dos formas.
+        var resultHash = Evaluate(9, answer) || Evaluate(9, answer.Replace("injection", "inection"));
+        await Task.CompletedTask;
+        return resultHash;
     }
 
     public async Task<bool> SolutionRoom10Async(string code)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        // Las capas A, B y C son blancas y tapan una cuarta capa ("Layer Hidden").
+        // Al mover las capas (o revisar el HTML) aparece el passcode N0T_S0_WH1TE,
+        // que tambien viene en <meta name="passcode">.
+        var answer = (code ?? string.Empty).Trim().ToUpperInvariant();
+
+        // En appsettings el hash de este passcode quedo guardado en la posicion 11,
+        // por eso se compara contra las dos.
+        var resultHash = Evaluate(10, answer) || Evaluate(11, answer);
+        await Task.CompletedTask;
+        return resultHash;
+    }
+
+    private static string NormalizeAnswer(string? value)
+    {
+        var text = (value ?? string.Empty).Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder();
+
+        foreach (var c in text)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                sb.Append(c);
+        }
+
+        return string.Join(' ', sb.ToString().Split(new[] { ' ', '-', '_' }, StringSplitOptions.RemoveEmptyEntries));
     }
 
     public async Task<bool> SolutionRoom11Async(string code)
