@@ -2,6 +2,8 @@ using CP2.Architecture;
 using CP2.Architecture.Providers;
 using CP2.COR;
 using CP2.Data.Global;
+using CP2.Data.Models;
+using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -31,9 +33,31 @@ public interface IRoomsBusiness
 public class RoomsBusiness(
     IRestProvider restProvider,
     SecureHashService secureHashService,
-    IReadOnlyDictionary<int, string> roomConfigs) : RoomsBase(restProvider, secureHashService, roomConfigs), IRoomsBusiness
+    IReadOnlyDictionary<int, string> roomConfigs,
+    FoodbankContext foodbankContext) : RoomsBase(restProvider, secureHashService, roomConfigs), IRoomsBusiness
 {
     private readonly IRestProvider _restProvider = restProvider;
+    private readonly FoodbankContext _foodbankContext = foodbankContext;
+
+    // Sala 4: los 4 pilares de la POO escondidos en la sopa de letras de 25x25 (Views/Rooms/Room4).
+    // Cada palabra se identifica por columna (A-Y) y fila (1-25) de inicio y fin.
+    // En la sopa, la cuarta palabra aparece escrita "ENCAPSLAMIENTO" (sin la U), de Y1 a L14.
+    private sealed record WordSpot(string Word, string StartCol, int StartRow, string EndCol, int EndRow);
+
+    private static readonly WordSpot[] PuzzleSolution =
+    [
+        new("ABSTRACCION",    "N", 15, "X", 15),
+        new("HERENCIA",       "X", 6,  "X", 13),
+        new("POLIMORFISMO",   "A", 1,  "L", 12),
+        new("ENCAPSLAMIENTO", "Y", 1,  "L", 14)
+    ];
+
+    // Ortografias aceptadas para las palabras que se pueden escribir de otra forma.
+    private static readonly Dictionary<string, string> WordAliases = new()
+    {
+        ["ENCAPSULAMIENTO"] = "ENCAPSLAMIENTO",
+        ["ENCAPSULACION"] = "ENCAPSLAMIENTO"
+    };
 
     public async Task<bool> SolutionTestAsync(string code)
     {
@@ -90,14 +114,84 @@ public class RoomsBusiness(
 
     public async Task<bool> SolutionRoom4Async(string code)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+
+        // El formulario envia un JSON: { puzzleName, rows, columns, foundWords: [{ word, start{column,row}, end{column,row} }] }
+        // Se validan las 4 palabras (pilares de la POO) con sus coordenadas; el orden no importa
+        // y cada palabra se acepta leida en cualquier sentido (inicio-fin o fin-inicio).
+        await Task.CompletedTask;
+
+        if (string.IsNullOrWhiteSpace(code))
+            return false;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(code);
+            var root = doc.RootElement;
+
+            if (!root.TryGetProperty("foundWords", out var found) || found.ValueKind != JsonValueKind.Array)
+                return false;
+
+            if (found.GetArrayLength() != PuzzleSolution.Length)
+                return false;
+
+            var matched = new HashSet<string>();
+
+            foreach (var item in found.EnumerateArray())
+            {
+                var word = NormalizeAnswer(item.GetProperty("word").GetString()).Replace(" ", "").ToUpperInvariant();
+                if (WordAliases.TryGetValue(word, out var canonical))
+                    word = canonical;
+
+                var start = item.GetProperty("start");
+                var end = item.GetProperty("end");
+
+                var sCol = (start.GetProperty("column").GetString() ?? string.Empty).Trim().ToUpperInvariant();
+                var sRow = start.GetProperty("row").GetInt32();
+                var eCol = (end.GetProperty("column").GetString() ?? string.Empty).Trim().ToUpperInvariant();
+                var eRow = end.GetProperty("row").GetInt32();
+
+                var spot = PuzzleSolution.FirstOrDefault(s => s.Word == word);
+                if (spot is null)
+                    return false;
+
+                var forward = sCol == spot.StartCol && sRow == spot.StartRow && eCol == spot.EndCol && eRow == spot.EndRow;
+                var backward = sCol == spot.EndCol && sRow == spot.EndRow && eCol == spot.StartCol && eRow == spot.StartRow;
+
+                // La ortografia correcta (con U) termina una celda despues en la misma diagonal (K15).
+                var longSpelling = spot.Word == "ENCAPSLAMIENTO" && sCol == "Y" && sRow == 1 && eCol == "K" && eRow == 15;
+
+                if (!forward && !backward && !longSpelling)
+                    return false;
+
+                if (!matched.Add(spot.Word))
+                    return false; // palabra repetida
+            }
+
+            return matched.Count == PuzzleSolution.Length;
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            return false;
+        }
     }
 
     public async Task<bool> SolutionRoom5Async()
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        // SELECT Ingredients FROM FoodItems
+        // WHERE Ingredients LIKE '%game%' AND Price BETWEEN 6.5 AND 7 AND IsPerishable = 1
+        var ingredients = await _foodbankContext.FoodItems
+            .AsNoTracking()
+            .Where(f => f.Ingredients != null
+                        && f.Ingredients.Contains("game")      // LIKE '%game%'
+                        && f.Price >= 6.5m && f.Price <= 7m    // BETWEEN es inclusivo
+                        && f.IsPerishable == true)             // IsPerishable = 1
+            .Select(f => f.Ingredients!)
+            .ToListAsync();
+
+        // Resultado en el formato pedido: "x, y, z, a"
+        var answer = string.Join(", ", ingredients.Select(i => i.Trim()));
+
+        return Evaluate(5, answer);
     }
 
     public async Task<bool> SolutionRoom6Async(int num)
@@ -121,8 +215,20 @@ public class RoomsBusiness(
 
     public async Task<bool> SolutionRoom7Async(string code)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        // Busca al usuario en la tabla Users de Foodbank (sin importar mayusculas/minusculas)
+        // y valida el nombre guardado en la base contra el hash de la sala 7.
+        var name = (code ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(name))
+            return false;
+
+        var user = await _foodbankContext.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Name == name); // collation de SQL Server: no distingue mayusculas
+
+        if (user is null)
+            return false;
+
+        return Evaluate(7, user.Name);
     }
 
     public async Task<bool> SolutionRoom8Async()
