@@ -100,14 +100,12 @@
         const code = secretInput.value.trim().toUpperCase();
         
         try {
-            // First, store the code via POST with header
-            
             const response = await fetch(`/Rooms/Index?code=${encodeURIComponent(code)}`, {
                 method: "POST"
             });
 
-            debugger;
-            if (response.ok)
+            const result = await response.json();
+            if (response.ok && result.isSolved)
             {
                 window.location.href = `/Rooms/Room1`;
             } else {

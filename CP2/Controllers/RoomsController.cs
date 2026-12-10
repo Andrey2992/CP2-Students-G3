@@ -23,7 +23,7 @@ namespace CP2.Controllers
             if(AmIAdmin(room: 0, unlockRoom: 1, out ActionResult result))
                 return result;
 
-            // Room 0: if solved, unlock Room 1.
+            // Room 0 basicamente si la room 0 es unlock tireme a la room 1
             var isSolved = await roomsBusiness.SolutionIndexAsync(code ?? string.Empty);
             MarkRoomAsSolved(0, isSolved);
             if (isSolved)
