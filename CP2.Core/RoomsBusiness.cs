@@ -299,26 +299,70 @@ public class RoomsBusiness(
 
     public async Task<bool> SolutionRoom11Async(string code)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        // Las piezas de la URL se ordenan asi: https:// + jsonplaceholder + .typicode + .com + /posts + /100
+        // (https://jsonplaceholder.typicode.com/posts/100). El texto del formulario esta al reves
+        // ("olutit le esergni" = "ingresa el titulo"), asi que la respuesta es el "title" de ese post.
+        // Al abrir la URL el title es: at nam consequatur ea labore ea harum
+        var answer = NormalizeAnswer(code);
+
+        // En appsettings el hash de esta sala quedo guardado en la posicion 12
+        var resultHash = Evaluate(12, answer);
+        await Task.CompletedTask;
+        return resultHash;
     }
 
     public async Task<bool> SolutionRoom12Async(string code)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        // Los 4 paquetes estan en binario. Se pasan a decimal (base 2) y se unen con puntos
+        // para armar la IP: 11000000 -> 192, 10110010 -> 178, 00110010 -> 50, 00101110 -> 46.
+        var packets = new[] { "11000000", "10110010", "00110010", "00101110" };
+        var ip = string.Join(".", packets.Select(p => Convert.ToInt32(p, 2))); // 192.178.50.46
+        if (ip != "192.178.50.46")
+            return false;
+
+        // La IP 192.178.50.46 pertenece a Google: al hacer nslookup del IP el nombre
+        // sale en 1e100.net (dominio de Google), asi que la respuesta es el dominio google.com.
+        var answer = NormalizeAnswer(code)
+            .Replace("https://", "")
+            .Replace("http://", "")
+            .Replace("www.", "")
+            .TrimEnd('/');
+
+        // En appsettings el hash de esta sala quedo guardado en la posicion 13
+        var resultHash = Evaluate(13, answer);
+        await Task.CompletedTask;
+        return resultHash;
     }
 
     public async Task<bool> SolutionRoom13Async(string code)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        // La API (/SecretApi) devuelve la palabra cifrada "OLVNRY" con cifrado Cesar, Shift +3.
+        // Para descifrar se resta 3 a cada letra: O->L, L->I, V->S, N->K, R->O, Y->V = LISKOV.
+        const string encrypted = "OLVNRY";
+        const int shift = 3;
+        var decrypted = new string(encrypted.Select(c => (char)('A' + (c - 'A' - shift + 26) % 26)).ToArray());
+
+        var answer = NormalizeAnswer(code);
+
+        // En appsettings el hash de esta sala quedo guardado en la posicion 14
+        var resultHash = answer == decrypted.ToLowerInvariant() && Evaluate(14, answer);
+        await Task.CompletedTask;
+        return resultHash;
     }
 
     public async Task<bool> SolutionRoom14Async(string code)
     {
-        // solucion aqui
-        return true; // Placeholder logic
+        // El hotspot escondido en la imagen muestra el binario 01000101 01011000 01001001 01010100.
+        // Cada grupo de 8 bits es un caracter ASCII: 69 = E, 88 = X, 73 = I, 84 = T -> EXIT.
+        const string binary = "01000101 01011000 01001001 01010100";
+        var word = new string(binary.Split(' ').Select(b => (char)Convert.ToInt32(b, 2)).ToArray());
+
+        var answer = NormalizeAnswer(code);
+
+        // En appsettings el hash de esta sala quedo guardado en la posicion 15
+        var resultHash = answer == word.ToLowerInvariant() && Evaluate(15, answer);
+        await Task.CompletedTask;
+        return resultHash;
     }
 
     public async Task<bool> CanExitTheRoomsAsync()
