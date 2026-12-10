@@ -18,7 +18,7 @@ if (builder.Environment.IsDevelopment())
 // Set the environment variable manually (not recommended for production)
 Environment.SetEnvironmentVariable("SECRET_KEY", "E4A1F9B7C32D8F64A9F1C0D3B7E2A6CC4F18B92ED0C4A7F1D3B89C6A5F2E1D44", EnvironmentVariableTarget.Process);
 
-string? secretKey = Environment.GetEnvironmentVariable("SECRECT_KEY");
+string? secretKey = Environment.GetEnvironmentVariable("SECRET_KEY");
 if (string.IsNullOrWhiteSpace(secretKey))
 {
     secretKey = "default";

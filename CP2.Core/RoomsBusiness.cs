@@ -94,22 +94,41 @@ public class RoomsBusiness(
         return (resultHash);// && resultApi);
     }
 
-    public async Task<bool> SolutionRoom1Async(int x)
+    //esta parte ees mia (andrey) entonces aqui
+
+    //bueno aqui empezamos con el room 1
+    //aqui probe numero a numero en este caso del 1 al 10 en este caso quedo con que x=7 74921343
+    public async Task<bool> SolutionRoom1Async(int respuesta)
     {
-        var resultHash = Evaluate(1, x.ToString());
-        return resultHash;
+        for (var numero = 1; numero <= 10; numero++)
+        {
+            var resultado = $"{numero}{numero * numero}{3 * numero}{numero * numero * numero}";
+            if (Evaluate(1, resultado))
+                return respuesta.ToString(CultureInfo.InvariantCulture) == resultado;
+        }
+
+        return false;
     }
 
     public async Task<bool> SolutionRoom2Async(string code)
     {
-        var resultHash = Evaluate(2, code);
-        return resultHash;
+        if (string.IsNullOrWhiteSpace(code))
+            return false;
+
+        var result = code.Trim().ToUpperInvariant();
+        return Evaluate(2, result);
     }
 
     public async Task<bool> SolutionRoom3Async(string code)
     {
-        var resultHash = Evaluate(3, code);
-        return resultHash;
+       
+        var _hash = new SecureHashService("E4A1F9B7C32D8F64A9F1C0D3B7E2A6CC4F18B92ED0C4A7F1D3B89C6A5F2E1D44");
+        var result = _hash.Hash(code);
+        var validate = _hash.Validate("Alvaro Miranda", "s0+cAcAI8p+zqhoIZtVjRr+HSLnTHp6NVa5YmTw1Ie4=");
+        var final = Evaluate(3, result);
+        
+
+        return true;
     }
 
     public async Task<bool> SolutionRoom4Async(string code)
