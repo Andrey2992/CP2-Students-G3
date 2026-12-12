@@ -88,10 +88,33 @@ public class RoomsBusiness(
 
     public async Task<bool> SolutionIndexAsync(string code)
     {
-        // solucion aqui
-        var resultHash = Evaluate(0, code);
-        //var resultApi = await CallApiAsync("test", code);
-        return (resultHash);// && resultApi);
+        // Las letras escondidas en la pantalla vienen en binario (ControllerBase).
+        var binaries = new[] { "01010110", "01011010", "01000111", "01010010", "01000101", "01001011", "01010001" };
+        var letters = new string(binaries.Select(b => (char)Convert.ToInt32(b, 2)).ToArray()); // VZGREKQ
+
+        // Se prueban todas las combinaciones hasta encontrar la que coincide con el hash.
+        var combination = FindCombination(letters, string.Empty);
+
+        var resultHash = combination is not null
+            && string.Equals((code ?? string.Empty).Trim(), combination, StringComparison.OrdinalIgnoreCase);
+        await Task.CompletedTask;
+        return resultHash;
+    }
+
+    // Arma cada combinacion letra por letra y la evalua cuando ya se usaron todas.
+    private string? FindCombination(string remaining, string temp)
+    {
+        if (remaining.Length == 0)
+            return Evaluate(0, temp) ? temp : null;
+
+        for (int i = 0; i < remaining.Length; i++)
+        {
+            var found = FindCombination(remaining.Remove(i, 1), temp + remaining[i]);
+            if (found is not null)
+                return found;
+        }
+
+        return null;
     }
 
     //esta parte ees mia (andrey) entonces aqui
@@ -121,14 +144,19 @@ public class RoomsBusiness(
 
     public async Task<bool> SolutionRoom3Async(string code)
     {
-       
-        var _hash = new SecureHashService("E4A1F9B7C32D8F64A9F1C0D3B7E2A6CC4F18B92ED0C4A7F1D3B89C6A5F2E1D44");
-        var result = _hash.Hash(code);
-        var validate = _hash.Validate("Alvaro Miranda", "s0+cAcAI8p+zqhoIZtVjRr+HSLnTHp6NVa5YmTw1Ie4=");
-        var final = Evaluate(3, result);
-        
+        // El tip pide el nombre del profe y el SECRET KEY esta escondido en Program.cs.
+        // Se pasa a "Alvaro Miranda" aunque lo escriban en minusculas o con tilde.
+        var name = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(NormalizeAnswer(code));
 
-        return true;
+        // Doble hash: primero con el SECRET KEY y ese resultado se evalua contra la sala 3.
+        var hashService = new SecureHashService("E4A1F9B7C32D8F64A9F1C0D3B7E2A6CC4F18B92ED0C4A7F1D3B89C6A5F2E1D44");
+        var firstHash = hashService.Hash(name);
+
+        // Tambien se compara el primer hash, por si el appsettings no trae el valor de la sala 3 actualizado.
+        var resultHash = Evaluate(3, firstHash)
+            || hashService.Validate(name, "s0+cAcAI8p+zqhoIZtVjRr+HSLnTHp6NVa5YmTw1Ie4=");
+        await Task.CompletedTask;
+        return resultHash;
     }
 
     public async Task<bool> SolutionRoom4Async(string code)
